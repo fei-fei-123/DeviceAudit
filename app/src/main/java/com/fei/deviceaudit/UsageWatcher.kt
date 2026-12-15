@@ -17,6 +17,7 @@ class UsageWatcher(private val context: Context, private val handler: Handler) {
             "com.netease.cloudmusic",   // 网易云音乐
             "com.tencent.qqmusic",      // QQ 音乐
             "com.kugou.android",        // 酷狗音乐
+            "com.kugou.android.lite",   // 酷狗概念版（本机实际使用）
             "cn.kuwo.player",           // 酷我音乐
             "com.spotify.music",        // Spotify
             "remix.myplayer"            // Retro Music

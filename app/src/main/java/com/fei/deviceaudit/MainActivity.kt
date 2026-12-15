@@ -64,7 +64,10 @@ class MainActivity : AppCompatActivity() {
     private fun requestNeededPerms() {
         val list = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
         if (Build.VERSION.SDK_INT >= 31) list += Manifest.permission.BLUETOOTH_CONNECT
-        if (Build.VERSION.SDK_INT >= 33) list += Manifest.permission.POST_NOTIFICATIONS
+        if (Build.VERSION.SDK_INT >= 33) {
+            list += Manifest.permission.POST_NOTIFICATIONS
+            list += Manifest.permission.NEARBY_WIFI_DEVICES
+        }
         val missing = list.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }

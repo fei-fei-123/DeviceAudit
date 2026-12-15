@@ -103,6 +103,19 @@ class AuditService : Service() {
         }
     }
 
+    /** 第三路径：网络状态广播携带 WifiInfo（部分 ROM 上未被脱敏则作兑底）*/
+    private val wifiInfoReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val info = try {
+                IntentCompat.getParcelableExtra(intent, WifiManager.EXTRA_WIFI_INFO, WifiInfo::class.java)
+            } catch (_: Exception) {
+                null
+            }
+            val ssid = info?.ssid?.removeSurrounding("\"")
+            if (isKnownSsid(ssid)) logSsid(ssid!!, info?.bssid)
+        }
+    }
+
     /** 插拔充电器 + 当时电量：作息锚点（早上拔充电器 ≈ 出门准备） */
     private val powerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -193,6 +206,7 @@ class AuditService : Service() {
         })
         reg(btStateReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
         reg(wifiStateReceiver, IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION))
+        reg(wifiInfoReceiver, IntentFilter(WifiManager.NETWORK_STATE_CHANGED_ACTION))
         reg(powerReceiver, IntentFilter(Intent.ACTION_POWER_CONNECTED).apply {
             addAction(Intent.ACTION_POWER_DISCONNECTED)
         })
@@ -218,15 +232,13 @@ class AuditService : Service() {
             }
 
             override fun onCapabilitiesChanged(network: Network, nc: NetworkCapabilities) {
-                if (Build.VERSION.SDK_INT >= 31) {
-                    val ti = nc.transportInfo
-                    if (ti is WifiInfo) {
-                        val ssid = ti.ssid?.removeSurrounding("\"") ?: return
-                        if (ssid.isNotEmpty() && ssid != "<unknown>" && ssid != lastSsid) {
-                            lastSsid = ssid
-                            val bssid = try { ti.bssid ?: "?" } catch (_: Exception) { "?" }
-                            EventLogger.log("WIFI_SSID", ssid, "bssid=$bssid")
-                        }
+                val ti = if (Build.VERSION.SDK_INT >= 31) nc.transportInfo else null
+                if (ti is WifiInfo) {
+                    val ssid = ti.ssid?.removeSurrounding("\"")
+                    if (isKnownSsid(ssid)) {
+                        logSsid(ssid!!, ti.bssid)
+                    } else {
+                        legacySsid()   // transportInfo 被系统脱敏时回退旧接口再试一次
                     }
                 } else {
                     legacySsid()
@@ -240,15 +252,28 @@ class AuditService : Service() {
         )
     }
 
+    /** 旧接口兑底：被脱敏时同样返回 <unknown ssid>，读不到就不记 */
     private fun legacySsid() {
         try {
             val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            val ssid = wm.connectionInfo?.ssid?.removeSurrounding("\"") ?: return
-            if (ssid != "<unknown>" && ssid != lastSsid) {
-                lastSsid = ssid
-                EventLogger.log("WIFI_SSID", ssid)
-            }
-        } catch (_: Exception) {}
+            val info = wm.connectionInfo
+            val ssid = info?.ssid?.removeSurrounding("\"")
+            if (isKnownSsid(ssid)) logSsid(ssid!!, info?.bssid)
+        } catch (e: Exception) {
+            EventLogger.log("SERVICE_WARNING", "ssid-legacy", e.javaClass.simpleName + ": " + e.message)
+        }
+    }
+
+    /** 占位符/空值判定：系统脱敏时 WifiInfo 返回 <unknown ssid>（带空格，旧代码漏了空格）*/
+    private fun isKnownSsid(ssid: String?): Boolean =
+        !ssid.isNullOrEmpty() && ssid != "<unknown ssid>"
+
+    /** SSID 去重落盘；bssid 占位符 02:00:00:00:00:00 记作 ? */
+    private fun logSsid(ssid: String, bssid: String?) {
+        if (ssid == lastSsid) return
+        lastSsid = ssid
+        val b = bssid?.takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" } ?: "?"
+        EventLogger.log("WIFI_SSID", ssid, "bssid=$b")
     }
 
     // ---------------- helpers ----------------

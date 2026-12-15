@@ -14,8 +14,14 @@
     <!-- 定位：拿 SSID/BSSID 与记录坐标都需要；后台定位需用户手动设"始终允许" -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- WiFi 名称（13+）：拿 SSID/BSSID 的现代姿势；neverForLocation 声明不用于定位，
+         与 ACCESS_FINE_LOCATION 二选一满足即可读到真实 SSID -->
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- WiFi 基本状态：connectionInfo / WifiInfo 解除脱敏都依赖它，缺失时直接 SecurityException -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- 开机自启 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
