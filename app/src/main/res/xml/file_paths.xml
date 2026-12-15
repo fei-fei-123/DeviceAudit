@@ -1,0 +1,4 @@
+<paths>
+    <external-files-path name="logs_ext" path="audit_logs/" />
+    <files-path name="logs_int" path="audit_logs/" />
+</paths>
